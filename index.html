@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Whispers from the Plaza</title>
+
+  <!-- Fonts: regal cursive + elegant serif -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+  <style>
+    :root{
+      --paper: #fbfaf7;
+      --paper2:#f6f3ee;
+      --ink: #1e1b18;
+      --muted: #6f6a64;
+      --accent: #b48a3c;
+      --accent2:#7a5d2b;
+      --line: #e6e2db;
+      --soft: #f3f1ec;
+      --radius: 18px;
+      --shadow: 0 12px 40px rgba(25, 18, 10, 0.08);
+    }
+
+    html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink); }
+    body{
+      display:flex; justify-content:center;
+      background:
+        radial-gradient(900px 520px at 20% 10%, rgba(180,138,60,0.06), transparent 60%),
+        radial-gradient(900px 520px at 85% 30%, rgba(122,93,43,0.05), transparent 55%),
+        repeating-linear-gradient(0deg, rgba(30,27,24,0.015) 0px, rgba(30,27,24,0.015) 1px, transparent 1px, transparent 7px),
+        linear-gradient(180deg, var(--paper), var(--paper2));
+    }
+
+    .page{
+      width: min(1120px, 100%);
+      padding: 30px 20px 52px;
+      box-sizing: border-box;
+      font-family: "Cormorant Garamond", Georgia, serif;
+    }
+
+    /* Masthead */
+    .masthead{ text-align:center; margin-bottom: 10px; }
+    .masthead .title{
+      margin: 0;
+      font-family: "Great Vibes", cursive;
+      font-size: 64px;
+      line-height: 1.05;
+      color: #1b1714;
+      text-shadow: 0 10px 30px rgba(25,18,10,0.06);
+    }
+    .masthead .subtitle{
+      margin: 8px 0 0;
+      font-size: 16px;
+      color: var(--muted);
+      font-style: italic;
+      line-height: 1.4;
+    }
+    .masthead .dateline{
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: rgba(111,106,100,0.9);
+      letter-spacing: 0.2px;
+    }
+
+    /* Ornamental divider */
+    .divider{
+      margin: 18px auto 18px;
+      width: min(760px, 96%);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap: 14px;
+      color: var(--accent);
+      opacity: 0.95;
+      user-select:none;
+    }
+    .divider .line{
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, transparent, var(--line), transparent);
+    }
+    .divider .orn{
+      font-size: 18px;
+      letter-spacing: 2px;
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .divider .orn .sig{ font-size: 20px; }
+    .divider .orn .dot{ width: 6px; height: 6px; border-radius: 999px; background: rgba(180,138,60,0.55); }
+
+    .grid{ display:grid; grid-template-columns: 1fr; gap: 14px; }
+
+    .card{
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .cardHeader{
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,0.65);
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Chaos banner */
+    .chaos{
+      padding: 16px 18px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(180,138,60,0.10), rgba(255,255,255,0.80));
+    }
+    .chaos strong{
+      display:block;
+      font-size: 12px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .chaos .count{
+      font-size: 46px;
+      margin-top: 8px;
+      color: var(--accent);
+      font-weight: 800;
+      line-height: 1;
+    }
+    .chaos .label{
+      margin-top: 6px;
+      font-size: 15px;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .chaos .bar{
+      margin: 12px auto 0;
+      height: 10px;
+      width: min(680px, 92%);
+      border-radius: 999px;
+      background: rgba(30,27,24,0.06);
+      border: 1px solid rgba(30,27,24,0.08);
+      overflow: hidden;
+    }
+    .chaos .bar > div{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(43,167,97,0.9), rgba(180,138,60,0.95), rgba(186,74,58,0.95));
+      transition: width 260ms ease;
+    }
+
+    /* Map */
+    #map{ height: 320px; width: 100%; }
+    .leaflet-control-zoom a{ background: #fff !important; border: 1px solid var(--line) !important; }
+
+    /* Controls */
+    .controls{
+      display:flex; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px;
+      border-top: 1px solid var(--line);
+      background: rgba(255,255,255,0.85);
+      align-items:center;
+    }
+    .controls button, .controls input{
+      font-family: "Cormorant Garamond", serif;
+      font-size: 15px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+    .controls button{
+      cursor:pointer;
+      font-weight: 700;
+    }
+    .controls label{
+      display:inline-flex; align-items:center; gap: 7px;
+      font-size: 14px; color: var(--muted); user-select:none;
+    }
+    .controls input[type="range"]{ width: 170px; }
+    .controls .mini{ color: var(--muted); font-size: 13px; font-style: italic; }
+
+    /* Feature */
+    .feature{ padding: 14px 16px; background: rgba(255,255,255,0.86); }
+    .feature h2{
+      margin:0 0 10px;
+      font-size: 21px;
+      display:flex;
+      gap:10px;
+      align-items: baseline;
+      font-weight: 700;
+    }
+    .stamp{
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: normal;
+      font-style: italic;
+    }
+    .feature .lede{
+      margin:0;
+      font-size: 16px;
+      line-height: 1.55;
+      color: #2a2622;
+    }
+    .feature .lede em{ color: var(--accent2); font-style: italic; }
+    .tinyNote{
+      font-size: 13px;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 6px;
+    }
+
+    /* Social Register */
+    .register{ padding: 14px 16px; }
+    .register h2{ margin:0 0 8px; font-size: 19px; font-weight: 700; }
+    .twoCol{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 860px){
+      .twoCol{ grid-template-columns: 1fr; }
+      .masthead .title{ font-size: 54px; }
+    }
+    .box{
+      background: rgba(255,255,255,0.65);
+      border: 1px solid rgba(230,226,219,0.9);
+      border-radius: 14px;
+      padding: 12px 12px;
+    }
+    .box h3{
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+    .box ol{
+      margin:0;
+      padding-left: 18px;
+      color:#2a2622;
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    /* Digest */
+    .digest{ padding: 16px 18px; }
+    .digest h2{
+      margin:0 0 10px;
+      font-size: 23px;
+      display:flex;
+      gap:10px;
+      align-items: baseline;
+      font-weight: 700;
+    }
+    .digest .sub{
+      color: var(--muted);
+      font-size: 12px;
+      font-style: italic;
+      font-weight: normal;
+    }
+    .digestContent{
+      background: rgba(255,255,255,0.60);
+      border: 1px solid rgba(230,226,219,0.85);
+      border-radius: 14px;
+      padding: 14px 14px;
+      line-height: 1.7;
+      color: #2a2622;
+      font-size: 16px;
+    }
+    .digestContent p{ margin: 0 0 10px; }
+    .digestContent p:last-child{ margin-bottom: 0; }
+    .digestContent p:first-child::first-letter{
+      float:left; font-size: 46px; line-height: 1;
+      padding-right: 10px; padding-top: 4px;
+      color: var(--accent); font-weight: 800;
+    }
+
+    details.archive{ margin-top: 14px; border-top: 1px solid rgba(230,226,219,0.9); padding-top: 12px; }
+    details.archive summary{
+      cursor:pointer;
+      font-weight: 700;
+      color: var(--accent2);
+      font-size: 15px;
+    }
+    .edition{
+      margin-top: 10px;
+      padding: 12px 12px;
+      border: 1px solid rgba(230,226,219,0.85);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.65);
+    }
+    .edition .edTitle{
+      font-weight: 800;
+      color:#2a2622;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .edition .edText{
+      white-space: pre-wrap;
+      line-height:1.6;
+      font-size: 15px;
+      color:#2a2622;
+      margin:0;
+    }
+
+    a.caseLink{ color: var(--accent2); font-weight: 800; text-decoration: underline; }
+    .muted{ color: var(--muted); }
+    .tinyFooterNote{
+      font-size: 12px;
+      color: rgba(111,106,100,0.9);
+      font-style: italic;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <div class="masthead">
+      <h1 class="title">Whispers from the Plaza</h1>
+      <div class="subtitle">Dearest reader, Shepherd Park Plaza rarely rests quietly…</div>
+      <div class="dateline" id="dateline">—</div>
+    </div>
+
+    <div class="divider" aria-hidden="true">
+      <div class="line"></div>
+      <div class="orn"><span class="sig">❦</span><span class="dot"></span><span class="sig">❦</span></div>
+      <div class="line"></div>
+    </div>
+
+    <!-- CHAOS -->
+    <div class="card">
+      <div class="chaos">
+        <strong>Current State of Affairs</strong>
+        <div class="count" id="chaosCount">—</div>
+        <div class="label" id="chaosLabel">Awaiting intelligence…</div>
+        <div class="bar"><div id="chaosBar"></div></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- MAP -->
+      <div class="card">
+        <div class="cardHeader">
+          <span>🗺️ The Situation Map</span>
+          <span class="muted" id="radiusMini">Radius: 1.00 mi</span>
+        </div>
+        <div id="map"></div>
+        <div class="controls">
+          <button id="refreshBtn">Refresh intelligence</button>
+
+          <label><input type="checkbox" id="parkingOnly" checked> Parking only</label>
+          <label><input type="checkbox" id="excludeTraffic" checked> Exclude traffic</label>
+
+          <label>
+            Radius
+            <input id="radius" type="range" min="0.25" max="2.0" step="0.25" value="1.0" />
+            <span id="radiusLabel">1.00</span> mi
+          </label>
+
+          <span class="mini" id="diag">Gathering whispers…</span>
+        </div>
+      </div>
+
+      <!-- FEATURE -->
+      <div class="card">
+        <div class="feature">
+          <h2>👀 All Eyes Upon… <span class="stamp" id="featureStamp">—</span></h2>
+          <p class="lede" id="featureText">Our columnist awaits today’s most conspicuous curbside affair…</p>
+          <div class="tinyNote" id="featureNote"></div>
+        </div>
+      </div>
+
+      <!-- SOCIAL REGISTER -->
+      <div class="card">
+        <div class="register">
+          <h2>👒 The Social Register</h2>
+          <div class="twoCol">
+            <div class="box">
+              <h3>Most Mentioned Addresses</h3>
+              <ol id="topAddresses"></ol>
+              <div class="tinyFooterNote">The ton never forgets.</div>
+            </div>
+            <div class="box">
+              <h3>Most Mentioned Scandals</h3>
+              <ol id="topTypes"></ol>
+              <div class="tinyFooterNote">Some dramas simply insist upon returning.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIGEST -->
+      <div class="card">
+        <div class="digest">
+          <h2>📰 The Daily Dispatch <span class="sub" id="stamp">—</span></h2>
+
+          <div class="digestContent" id="digestContent">
+            <p>Gathering whispers…</p>
+          </div>
+
+          <details class="archive">
+            <summary>Previous Editions (archived locally)</summary>
+            <div id="archiveList"></div>
+            <div class="tinyFooterNote">Stored in your browser only. Clearing site data clears the archive.</div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // ===== CONFIG =====
+    // Shepherd Park Plaza-ish default (neutral neighborhood point)
+      const DEFAULT_HOME = { lat: 29.8332, lon: -95.4206 };
+      const CASE_STATUS_URL = "https://houston311.powerappsportals.us/en-US/checkcasestatus/";
+      const $ = (id) => document.getElementById(id);
+
+      const HQ_KEY = "plaza_hq_v1";
+      const ARCHIVE_KEY = "plaza_archive_v1";
+      const SNAP_KEY = "plaza_daily_snap_v1";
+      const SNAP_DATE_KEY = "plaza_snap_date_v1";
+
+      // ===== REGENCY DATE FORMATTING =====
+      function ordinal(n){
+        const s = ["th","st","nd","rd"];
+        const v = n % 100;
+        return n + (s[(v-20)%10] || s[v] || s[0]);
+      }
+
+      function regencyDateline(d = new Date()){
+        const weekday = d.toLocaleDateString(undefined, { weekday: "long" });
+        const month = d.toLocaleDateString(undefined, { month: "long" });
+        const day = d.getDate();
+        const year = d.getFullYear();
+        return `${weekday}, the ${ordinal(day)} day of ${month}, in the year ${year}`;
+      }
+
+      function regencyStamp(d = new Date()){
+        // shorter version for “Last run”
+        const weekday = d.toLocaleDateString(undefined, { weekday: "long" });
+        const month = d.toLocaleDateString(undefined, { month: "long" });
+        return `${weekday}, ${month} ${ordinal(d.getDate())} — ${d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})}`;
+      }
+
+      $("dateline").textContent = regencyDateline();
+
+      // ===== STORAGE =====
+      function loadHome(){
+        const raw = localStorage.getItem(HQ_KEY);
+        if(!raw) return { ...DEFAULT_HOME };
+        try{
+          const o = JSON.parse(raw);
+          if (Number.isFinite(o.lat) && Number.isFinite(o.lon)) return o;
+        } catch {}
+        return { ...DEFAULT_HOME };
+      }
+      function saveHome(lat, lon){
+        localStorage.setItem(HQ_KEY, JSON.stringify({lat, lon}));
+      }
+
+      function loadArchive(){
+        const raw = localStorage.getItem(ARCHIVE_KEY);
+        if(!raw) return {};
+        try{ return JSON.parse(raw) || {}; }catch{ return {}; }
+      }
+      function saveArchive(obj){
+        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(obj));
+      }
+      function renderArchive(){
+        const arch = loadArchive();
+        const keys = Object.keys(arch).sort().reverse();
+        const host = $("archiveList");
+        host.innerHTML = "";
+
+        if (keys.length === 0){
+          host.innerHTML = `<div class="edition"><div class="edTitle">No prior editions yet</div><pre class="edText">Refresh at least once on a different day to build your archive.</pre></div>`;
+          return;
+        }
+
+        for (const day of keys.slice(0, 14)){
+          const ed = arch[day];
+          const div = document.createElement("div");
+          div.className = "edition";
+          div.innerHTML = `
+            <div class="edTitle">Edition of ${day}</div>
+            <pre class="edText">${ed.text || ""}</pre>
+          `;
+          host.appendChild(div);
+        }
+      }
+
+      function loadSnap(){
+        const raw = localStorage.getItem(SNAP_KEY);
+        if(!raw) return {};
+        try{ return JSON.parse(raw) || {}; }catch{ return {}; }
+      }
+      function saveSnap(obj){
+        localStorage.setItem(SNAP_KEY, JSON.stringify(obj));
+      }
+
+      // ===== HELPERS =====
+      function milesToLatDeg(mi){ return mi / 69.0; }
+      function milesToLonDeg(mi, lat){ return mi / (69.0 * Math.cos(lat * Math.PI/180)); }
+
+      function haversineMiles(lat1, lon1, lat2, lon2){
+        const R = 3958.8;
+        const toRad = (x) => x * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat/2)**2 +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+        return 2 * R * Math.asin(Math.sqrt(a));
+      }
+
+      const trafficRe = /traffic|signal|sign|street\s*light|streetlight/i;
+      const parkingRe = /park|parking|vehicle|tow|driveway|abandoned|obstruction|illegally\s*park|blocked/i;
+
+      function isTraffic(type){ return trafficRe.test(type || ""); }
+      function isParking(type){ return parkingRe.test(type || ""); }
+
+      function makeCaseId(a){
+        return String(a.CaseNumber365 || a.CaseNumber || a.ObjectID || (a.IncidentAddress||"") + "::" + (a.CreatedDate||""));
+      }
+      function normalizeStatus(a){
+        return (a.StateCodeName || a.Status || "").toLowerCase().trim();
+      }
+      function isOpenish(status){
+        return status.includes("active") || status.includes("open") || status.includes("routed") || status.includes("acknowledged");
+      }
+
+      function safeText(s){ return String(s || "").replace(/[<>]/g, ""); }
+      function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+      // ===== WHISTLEDOWN PROSE =====
+      function whistledownify(caseType, address, status){
+        const openers = [
+          "Dearest reader, it would seem that",
+          "One cannot help but notice that",
+          "Society whispers that",
+          "It has come to this author’s attention that"
+        ];
+        const verbs = [
+          "has once again made an appearance",
+          "has attracted entirely too much attention",
+          "has caused several pearls to be clutched",
+          "has become the talk of the plaza"
+        ];
+        const closersOpen = [
+          "—and the matter remains, regrettably, unresolved.",
+          "—a scandal still very much alive.",
+          "—one suspects the ton will not let this rest."
+        ];
+        const closersClosed = [
+          "—a drama now mercifully concluded.",
+          "—a chapter closed, at last.",
+          "—society exhales… for now."
+        ];
+
+        const st = (status || "").toLowerCase();
+        const closer = isOpenish(st) ? pick(closersOpen) : pick(closersClosed);
+
+        const type = (caseType || "a curbside affair").toLowerCase();
+        const addr = address ? `near <em>${safeText(address)}</em>` : "in your vicinity";
+
+        return `${pick(openers)} <em>${type}</em> ${pick(verbs)} ${addr} ${closer}`;
+      }
+
+      function whistledownIntro(chaosCount){
+        if (chaosCount === 0) return "It appears the plaza remains delightfully unremarkable today. How rare.";
+        if (chaosCount <= 2) return "A gentle murmur among the hedges—nothing the household cannot endure.";
+        if (chaosCount <= 6) return "Raised eyebrows at the garden party. One suggests keeping a fan close at hand.";
+        if (chaosCount <= 12) return "A scandal begins to bloom. One does hope the neighbors are seated.";
+        return "Society is in shambles. Even the Queen would raise an eyebrow.";
+      }
+
+      // ===== UI =====
+      function setChaos(n){
+        $("chaosCount").textContent = String(n);
+        $("chaosLabel").textContent =
+          n === 0 ? "A blessed silence." :
+          n <= 2 ? "A murmur among the hedges." :
+          n <= 6 ? "Raised eyebrows at the garden party." :
+          n <= 12 ? "Whispers become a scandal." :
+          "Society is in shambles.";
+        const pct = Math.min(100, Math.round((n / 18) * 100));
+        $("chaosBar").style.width = pct + "%";
+      }
+
+      function setStamp(){
+        $("stamp").textContent = `Last run: ${regencyStamp(new Date())}`;
+      }
+
+      function setDiag(text){
+        $("diag").textContent = text;
+      }
+
+      function setFeature(text, note){
+        $("featureText").innerHTML = text;
+        $("featureStamp").textContent = `— ${regencyStamp(new Date())}`;
+        $("featureNote").textContent = note || "";
+      }
+
+      function renderTopList(el, items){
+        el.innerHTML = "";
+        if (!items.length){
+          el.innerHTML = `<li class="muted">No entries yet.</li>`;
+          return;
+        }
+        for (const it of items.slice(0, 5)){
+          const li = document.createElement("li");
+          li.textContent = it;
+          el.appendChild(li);
+        }
+      }
+
+      // ===== ARC GIS =====
+      let HOME = loadHome();
+      let radiusMiles = Number($("radius").value || 1.0);
+
+      function buildArcgisUrl(){
+        const latPad = milesToLatDeg(radiusMiles) * 1.25;
+        const lonPad = milesToLonDeg(radiusMiles, HOME.lat) * 1.25;
+
+        const minLat = (HOME.lat - latPad).toFixed(6);
+        const maxLat = (HOME.lat + latPad).toFixed(6);
+        const minLon = (HOME.lon - lonPad).toFixed(6);
+        const maxLon = (HOME.lon + lonPad).toFixed(6);
+
+        const where =
+          `Latitude >= ${minLat} AND Latitude <= ${maxLat} AND Longitude >= ${minLon} AND Longitude <= ${maxLon}`;
+
+        const params = new URLSearchParams({
+          where,
+          outFields: "CaseType,StateCodeName,Status,IncidentAddress,Latitude,Longitude,CaseNumber365,CaseNumber,CreatedDate,ClosedDate",
+          resultRecordCount: "2000",
+          f: "json"
+        });
+
+        return "https://mycity2.houstontx.gov/pubgis01/rest/services/311/Houston311_RecentServiceRequests/FeatureServer/3/query?" + params.toString();
+      }
+
+      // ===== MAP =====
+      const map = L.map("map").setView([HOME.lat, HOME.lon], 16);
+      setTimeout(() => map.invalidateSize(), 60);
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap contributors"
+      }).addTo(map);
+
+      const hqMarker = L.marker([HOME.lat, HOME.lon], { draggable: true })
+        .addTo(map)
+        .bindPopup("🏠 HQ — drag to the exact roof, darling.")
+        .openPopup();
+
+      const radiusCircle = L.circle([HOME.lat, HOME.lon], {
+        radius: radiusMiles * 1609.34,
+        color: "#b48a3c",
+        weight: 2,
+        fillOpacity: 0.06
+      }).addTo(map);
+
+      hqMarker.on("dragend", async () => {
+        const ll = hqMarker.getLatLng();
+        HOME = { lat: ll.lat, lon: ll.lng };
+        saveHome(HOME.lat, HOME.lon);
+        radiusCircle.setLatLng([HOME.lat, HOME.lon]);
+        $("dateline").textContent = regencyDateline(); // refresh headline date
+        await refresh();
+      });
+
+      let markers = new Map();
+      function clearPins(){
+        for (const m of markers.values()) map.removeLayer(m);
+        markers.clear();
+      }
+
+      function addSirenMarker(a){
+        const lat = Number(a.Latitude);
+        const lon = Number(a.Longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
+        const id = makeCaseId(a);
+        if (markers.has(id)) return;
+
+        const icon = L.divIcon({
+          className: "",
+          html: `<div style="
+            width: 26px; height: 26px; display:grid; place-items:center;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.95);
+            border: 1px solid rgba(0,0,0,0.12);
+            box-shadow: 0 10px 22px rgba(25,18,10,0.12);
+            font-size: 16px;
+          ">🚨</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+
+        const m = L.marker([lat, lon], { icon }).addTo(map);
+
+        const type = safeText(a.CaseType || "311");
+        const status = safeText(a.StateCodeName || a.Status || "Unknown");
+        const address = safeText(a.IncidentAddress || "—");
+        const caseNum = safeText(a.CaseNumber365 || a.CaseNumber || "—");
+
+        m.bindPopup(`
+          <div style="font-family:'Cormorant Garamond',serif; line-height:1.45; font-size:15px;">
+            <div style="font-size:16px; font-weight:800;">${type}</div>
+            <div style="color:#6f6a64;">${address}</div>
+            <div style="margin-top:6px;">Status: <b>${status}</b></div>
+            <div style="margin-top:6px;">Case #: <b>${caseNum}</b></div>
+            <div style="margin-top:8px;">
+              <a class="caseLink" href="${CASE_STATUS_URL}" target="_blank" rel="noopener noreferrer">
+                Open Houston 311 case status
+              </a>
+            </div>
+            <div style="margin-top:6px; color:#6f6a64; font-style:italic; font-size:12px;">
+              The portal does not reliably accept pre-filled links; copy/paste the case # above.
+            </div>
+          </div>
+        `);
+
+        markers.set(id, m);
+      }
+
+      // ===== DIGEST + ARCHIVE =====
+      function todayLocalYYYYMMDD(){
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth()+1).padStart(2,"0");
+        const day = String(d.getDate()).padStart(2,"0");
+        return `${y}-${m}-${day}`;
+      }
+
+      async function refresh(){
+        $("radiusLabel").textContent = radiusMiles.toFixed(2);
+        $("radiusMini").textContent = `Radius: ${radiusMiles.toFixed(2)} mi`;
+        radiusCircle.setRadius(radiusMiles * 1609.34);
+        setStamp();
+        setDiag("Gathering whispers…");
+
+        try{
+          clearPins();
+
+          const url = buildArcgisUrl();
+          const res = await fetch(url);
+          const data = await res.json();
+
+          const feats = (data.features || []).map(f => f.attributes || {});
+          const parkingOnly = $("parkingOnly").checked;
+          const excludeTraffic = $("excludeTraffic").checked;
+
+          const filtered = [];
+          for (const a of feats){
+            const type = a.CaseType || "";
+            if (excludeTraffic && isTraffic(type)) continue;
+            if (parkingOnly && !isParking(type)) continue;
+            filtered.push(a);
+          }
+
+          const cases = filtered.map(a => {
+            const lat = Number(a.Latitude);
+            const lon = Number(a.Longitude);
+            const dist = (Number.isFinite(lat) && Number.isFinite(lon))
+              ? haversineMiles(HOME.lat, HOME.lon, lat, lon)
+              : Infinity;
+
+            return {
+              raw: a,
+              id: makeCaseId(a),
+              type: a.CaseType || "311",
+              status: normalizeStatus(a),
+              address: a.IncidentAddress || "",
+              caseNum: a.CaseNumber365 || a.CaseNumber || "",
+              dist
+            };
+          }).sort((x,y) => x.dist - y.dist);
+
+          for (const c of cases) addSirenMarker(c.raw);
+          setChaos(cases.length);
+
+          // Social Register
+          const addrCount = new Map();
+          const typeCount = new Map();
+          for (const c of cases){
+            const addr = (c.address || "Unknown address").trim();
+            const typ = (c.type || "Unknown type").trim();
+            addrCount.set(addr, (addrCount.get(addr) || 0) + 1);
+            typeCount.set(typ, (typeCount.get(typ) || 0) + 1);
+          }
+          const topAddr = [...addrCount.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} (${v})`);
+          const topTyp  = [...typeCount.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} (${v})`);
+          renderTopList($("topAddresses"), topAddr);
+          renderTopList($("topTypes"), topTyp);
+
+          // Feature
+          const featured = cases.find(c => isOpenish(c.status)) || cases[0];
+          if (!featured){
+            setFeature(`${whistledownIntro(0)}`, "");
+          } else {
+            const ft = whistledownify(featured.type, featured.address, featured.status);
+            const note = `Closest affair is ~${featured.dist.toFixed(2)} miles from HQ. Case # ${featured.caseNum || "—"}.`;
+            setFeature(ft, note);
+          }
+
+          // Digest + archive + change detection
+          const today = todayLocalYYYYMMDD();
+          const prevSnap = loadSnap();
+          const todaySnap = {};
+
+          const intro = whistledownIntro(cases.length);
+          const paragraphs = [intro];
+
+          if (cases.length === 0){
+            paragraphs.push("Should any carriage misbehave, this author shall return at once.");
+          } else {
+            const newOnes = [];
+            const changed = [];
+            const openNow = [];
+
+            for (const c of cases){
+              todaySnap[c.id] = c.status;
+              if (!prevSnap[c.id]) newOnes.push(c);
+              else if (prevSnap[c.id] !== c.status) changed.push({ ...c, before: prevSnap[c.id] });
+              if (isOpenish(c.status)) openNow.push(c);
+            }
+
+            const missing = [];
+            for (const pid of Object.keys(prevSnap)){
+              if (!todaySnap[pid]) missing.push(pid);
+            }
+
+            if (openNow.length){
+              paragraphs.push(`<em>Open matters</em> presently occupy society’s attention (${openNow.length}).`);
+            }
+
+            if (newOnes.length){
+              paragraphs.push(`Fresh whispers have arrived (${newOnes.length}). How industrious.`);
+              const list = newOnes.slice(0, 6).map(c => `• ${whistledownify(c.type, c.address, c.status).replace(/<[^>]+>/g,"")}`);
+              paragraphs.push(list.join("\n"));
+              if (newOnes.length > 6) paragraphs.push(`…and ${newOnes.length - 6} more newly noted affairs.`);
+            }
+
+            if (changed.length){
+              paragraphs.push(`Certain situations have evolved (${changed.length})—and society adores a plot twist.`);
+              const list = changed.slice(0, 6).map(c =>
+                `• ${safeText(c.type)} at ${safeText(c.address)} moved from "${safeText(c.before)}" → "${safeText(c.status)}".`
+              );
+              paragraphs.push(list.join("\n"));
+            }
+
+            if (missing.length){
+              paragraphs.push(`A curious development: ${missing.length} previously observed items have vanished from today’s pages. One assumes closure… or discretion.`);
+            }
+
+            if (!newOnes.length && !changed.length && !missing.length){
+              paragraphs.push("No notable changes since the last time you consulted this paper. How… stable.");
+            }
+          }
+
+          // Render digest
+          const digestEl = $("digestContent");
+          digestEl.innerHTML = "";
+          const textForArchive = [];
+
+          for (const block of paragraphs){
+            if (block.includes("\n")){
+              const pre = document.createElement("pre");
+              pre.style.margin = "0 0 10px";
+              pre.style.whiteSpace = "pre-wrap";
+              pre.style.fontFamily = "'Cormorant Garamond', serif";
+              pre.style.fontSize = "16px";
+              pre.style.lineHeight = "1.7";
+              pre.textContent = block;
+              digestEl.appendChild(pre);
+              textForArchive.push(block);
+            } else {
+              const p = document.createElement("p");
+              p.innerHTML = block;
+              digestEl.appendChild(p);
+              textForArchive.push(block.replace(/<[^>]+>/g,""));
+            }
+          }
+
+          // Save archive once per day
+          const arch = loadArchive();
+          if (!arch[today]){
+            arch[today] = { createdAt: Date.now(), text: textForArchive.join("\n\n") };
+            saveArchive(arch);
+          }
+          renderArchive();
+
+          // Save snapshot
+          saveSnap(todaySnap);
+          localStorage.setItem(SNAP_DATE_KEY, today);
+
+          setDiag(`ArcGIS returned ${feats.length} in bbox; showing ${cases.length} after filters.`);
+
+        } catch (err){
+          console.error(err);
+          setChaos(0);
+          setFeature("Our messenger has fainted. One must fan them immediately.", "");
+          $("digestContent").innerHTML = `<p><b>Alas!</b> The paper cannot be printed at this moment.</p>
+            <p class="muted">Error: ${safeText(String(err))}</p>`;
+          setDiag("Error fetching or parsing data. See console for details.");
+        }
+      }
+
+      // ===== EVENTS =====
+      $("refreshBtn").addEventListener("click", refresh);
+      $("parkingOnly").addEventListener("change", refresh);
+      $("excludeTraffic").addEventListener("change", refresh);
+
+      $("radius").addEventListener("input", (e) => {
+        radiusMiles = Number(e.target.value);
+        $("radiusLabel").textContent = radiusMiles.toFixed(2);
+        $("radiusMini").textContent = `Radius: ${radiusMiles.toFixed(2)} mi`;
+        refresh();
+      });
+
+      // ===== INIT =====
+      renderArchive();
+      $("radiusLabel").textContent = radiusMiles.toFixed(2);
+      $("radiusMini").textContent = `Radius: ${radiusMiles.toFixed(2)} mi`;
+      refresh();
+    });
+  </script>
+</body>
+</html>
